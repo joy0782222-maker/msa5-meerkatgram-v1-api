@@ -10,17 +10,10 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.multipart.MultipartException;
-import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
-    private final ResponseEntityExceptionHandler responseEntityExceptionHandler;
-
-    public GlobalExceptionHandler(ResponseEntityExceptionHandler responseEntityExceptionHandler) {
-        this.responseEntityExceptionHandler = responseEntityExceptionHandler;
-    }
-
     // 유효성 관련 핸들르리릴ㅇ
     @ExceptionHandler({
         // @RequestBody DTO 객체 내 유효송 체크 예외 발생했을때 사용
