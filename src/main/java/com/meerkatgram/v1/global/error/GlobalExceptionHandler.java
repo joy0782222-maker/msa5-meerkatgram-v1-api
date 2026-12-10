@@ -1,6 +1,7 @@
 package com.meerkatgram.v1.global.error;
 
 import com.meerkatgram.v1.global.error.constant.CustomErrorCode;
+import com.meerkatgram.v1.global.error.custom.BusinessException;
 import com.meerkatgram.v1.global.response.GlobalResponseDTO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -15,6 +16,25 @@ import org.springframework.web.multipart.MultipartException;
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+    /**
+     * Meerkatgram 커스텀 예외 처리
+     * @param e BusinessException
+     * @return 응답
+     */
+    @ExceptionHandler(BusinessException.class)
+    public ResponseEntity<GlobalResponseDTO<Void>> handle(BusinessException e) {
+        // 서버의 문제(5xx)는 운영설정의 로그에 남겨야 함
+        if (e.getCustomErrorCode().getHttpStatus().is5xxServerError()) {
+            log.error(e.getMessage(), e);
+        } else {
+            log.debug(e.getMessage(), e);
+        }
+        
+        return ResponseEntity
+            .status(e.getCustomErrorCode().getHttpStatus())
+            .body(GlobalResponseDTO.error(e.getCustomErrorCode()));
+    }
+
     // 유효성 관련 핸들르리릴ㅇ
     @ExceptionHandler({
         // @RequestBody DTO 객체 내 유효송 체크 예외 발생했을때 사용
@@ -37,5 +57,14 @@ public class GlobalExceptionHandler {
         return ResponseEntity
             .status(CustomErrorCode.INVALID_PARAMETER_ERROR.getHttpStatus())
             .body(GlobalResponseDTO.error(CustomErrorCode.INVALID_PARAMETER_ERROR));
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<GlobalResponseDTO<Void>> otherHandle(Exception e) {
+        log.error(e.getMessage(), e);
+
+        return ResponseEntity
+            .status(CustomErrorCode.SYSTEM_ERROR.getHttpStatus())
+            .body(GlobalResponseDTO.error(CustomErrorCode.SYSTEM_ERROR));
     }
 }
