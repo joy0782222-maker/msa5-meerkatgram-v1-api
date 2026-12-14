@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class PostController {
     private final PostService postService;
 
+    // @PreAuthorize("isAuthenticated()") 인증된 유저만 접근가능
     @GetMapping
     public ResponseEntity<GlobalResponseDTO<PostPaginationResponseDTO>> index(
         @Valid PostIndexRequestDTO postIndexRequestDTO
