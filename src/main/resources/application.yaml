@@ -43,3 +43,18 @@ logging:
   level:
     root: info
     com.meerkatgram.v1: debug
+
+# JWT
+jwt:
+  issuer: meerkat@meerkat.kr
+  type: JWT
+  access-token-expiry: 1800000 # 30분 (단위: 밀리초)
+  refresh-token-expiry: 604800000 #7일
+  header-key: Authorization
+  scheme: Bearer
+  secret: ${JWT_SECRET}
+
+# CORS
+cors:
+  allowed-origins:
+  - http://localhost:5173
