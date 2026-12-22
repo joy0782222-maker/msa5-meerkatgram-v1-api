@@ -71,5 +71,5 @@ minio:
   minio-bucket: meerkat
   minio-access-key: ${MINIO_ACCESS_KEY}
   minio-secret-key: ${MINIO_SECRET_KEY}
-  minio-profile-path: /pbj/profiles
-  minio-image-path: /pbj/posts
+  minio-profile-path: /ayj/profiles
+  minio-image-path: /ayj/posts
