@@ -1,0 +1,106 @@
+package com.meerkatgram.v1.domain.auth.service;
+
+import com.meerkatgram.v1.domain.auth.request.LoginRequestDTO;
+import com.meerkatgram.v1.domain.auth.response.AuthResponseDTO;
+import com.meerkatgram.v1.domain.user.entity.User;
+import com.meerkatgram.v1.domain.user.mapper.UserMapper;
+import com.meerkatgram.v1.global.error.constant.CustomErrorCode;
+import com.meerkatgram.v1.global.error.custom.BusinessException;
+import com.meerkatgram.v1.global.security.jwt.JwtPayloadDTO;
+import com.meerkatgram.v1.global.security.jwt.JwtProvider;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+public class AuthService {
+    private final UserMapper userMapper;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtProvider jwtProvider;
+
+    @Transactional(rollbackFor = Exception.class)
+    public AuthResponseDTO login(LoginRequestDTO loginRequestDTO) {
+        // 이메일로 유저 정보 획득, 가입 여부 체크
+        User user = userMapper.findByEmail(loginRequestDTO.email())
+            .orElseThrow(() ->
+                new BusinessException(CustomErrorCode.LOGIN_FAILED_ERROR, "아이디, 비밀번호 확인")
+            );
+
+        // 탈퇴 여부 확인
+        if(user.getIsWithdraw()) {
+            throw new BusinessException(CustomErrorCode.LOGIN_FAILED_ERROR, "니 탈퇴함");
+        }
+
+        // 비밀번호 체크
+        if (!passwordEncoder.matches(loginRequestDTO.password(), user.getPassword())) {
+            throw new BusinessException(CustomErrorCode.LOGIN_FAILED_ERROR, "아이디, 비밀번호 확인");
+        }
+
+        // 토큰 생성
+        String accessToken = jwtProvider.generateAccessToken(user.getId(), user.getRole());
+        String refreshToken = jwtProvider.generateRefreshToken(user.getId(), user.getRole());
+        // user.changeRefreshToken(refreshToken);
+
+        // 리프레시 토큰 DB wㅓ장
+        userMapper.updateRefreshToken(user.getId(), refreshToken);
+
+        // 컨트롤러에 유저정보, 토큰 반환
+        return AuthResponseDTO.from(user, accessToken, refreshToken);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public AuthResponseDTO reissue(String refreshToken) {
+        // 리프레시 토큰 검증 및 클레임 추출
+        JwtPayloadDTO jwtPayloadDTO = jwtProvider.extractRefreshTokenClaims(refreshToken);
+
+        // 유저 획득 및 가입 여부 확인
+        User user = userMapper.findById(jwtPayloadDTO.userId())
+            .orElseThrow(() ->
+                new BusinessException(CustomErrorCode.INVALID_TOKEN_ERROR, "유효하지 않은 회원의 토큰")
+            );
+
+        // 탈퇴 여부 확인
+        if(user.getIsWithdraw()) {
+            throw new BusinessException(CustomErrorCode.INVALID_TOKEN_ERROR, "니 탈퇴함");
+        }
+
+        // 비로그인 상태 확인
+        if (user.getRefreshToken() == null) {
+            throw new BusinessException(CustomErrorCode.INVALID_TOKEN_ERROR, "비로그인 상태");
+        }
+
+        // 리프레시 토큰 일치 확인
+        if (!refreshToken.equals(user.getRefreshToken())) {
+            throw new BusinessException(CustomErrorCode.INVALID_TOKEN_ERROR, "토큰 불일치");
+        }
+
+        // 토큰 생성
+        String newAccessToken = jwtProvider.generateAccessToken(user.getId(), user.getRole());
+        String newRefreshToken = jwtProvider.generateRefreshToken(user.getId(), user.getRole());
+
+        // 리프레시 토큰 DB 저장
+        // userMapper.updateRefreshToken(user.getId(), newRefreshToken);
+
+        // 인증 정보 저장
+        AuthResponseDTO authResponseDTO = AuthResponseDTO.from(user, newAccessToken, newRefreshToken);
+
+        // 같은 리프레시 토큰으로 먼저 처리된 요청이 있는지 확인
+        if (userMapper.rotateRefreshToken(user.getId(), refreshToken, newRefreshToken) == 0) {
+            throw new BusinessException(CustomErrorCode.INVALID_TOKEN_ERROR, "이미 사용한 토큰");
+        }
+
+        return authResponseDTO;
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void  logout(long userId) {
+        // 유저정보 확득
+        User user = userMapper.findById(userId)
+            .orElseThrow(() -> new BusinessException(CustomErrorCode.INVALID_TOKEN_ERROR,"유효하지 않은 회원"));
+
+        // DB에 저장한 리프레시 토큰 파기(Null로 갱신)
+        userMapper.updateRefreshToken(user.getId(), null);
+    }
+}
